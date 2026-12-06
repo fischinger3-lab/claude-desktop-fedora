@@ -15,8 +15,18 @@ sudo dnf install ./claude-desktop-unofficial-*.rpm
 xdg-mime default claude-desktop-unofficial.desktop x-scheme-handler/claude
 ```
 
-Das lokale RPM ist nicht signiert. Kein eigenes DNF-Repository ist eingerichtet;
-Updates werden als neue Release-Downloads bereitgestellt.
+Die veröffentlichten RPMs und Repository-Metadaten sind signiert. Für Updates
+über DNF einmalig das Paket `claude-desktop-fedora-repo-1-1.noarch.rpm` aus dem
+Release installieren. Es richtet das Fedora-Repository und den öffentlichen
+Signaturschlüssel ein. Danach:
+
+```bash
+sudo dnf upgrade --refresh claude-desktop-unofficial
+```
+
+DNF kann nur erfolgreich gebaute und veröffentlichte Versionen installieren.
+„Nichts zu tun“ bedeutet daher nicht automatisch, dass die neueste
+Herstellerversion bereits im Fedora-Repository angekommen ist.
 
 ## Update-Automatik
 
@@ -34,11 +44,21 @@ der Patches erfordern.
 
 ## Quellcode
 
-`fedora-build-source-v3.zip` enthält die Buildskripte, Anpassungen, Tests und die
+`fedora-build-source-v4.zip` enthält die Buildskripte, Anpassungen, Tests und die
 MIT-/Apache-Lizenztexte der Buildskripte. Das proprietäre Claude-Programm ist
 nicht im Quellarchiv enthalten; es wird beim Build vom Hersteller geladen.
 Der Workflow prüft vor dem Entpacken die SHA-256-Prüfsumme dieses Archivs.
 Die Quellcode-Lizenz gilt nicht für die proprietäre Claude-Anwendung.
+
+### Anpassungen für Claude 18.35363.2
+
+Der Linux-Resolver für Organisationsplugins ist jetzt im Original enthalten
+(`/etc/claude-desktop/org-plugins`). Nur bei exakt erkanntem Originalresolver
+wird der alte Patch ausgelassen; ältere Versionen behalten ihre Anpassung.
+Die KDE-Korrektur der Schnelleingabe setzt am neuen gemeinsamen Submit-Dispatcher
+an und zeigt ein verborgenes Hauptfenster vor dem Fokussieren an.
+`CLAUDE_TRAY_USE_DARK_ICON=1` beziehungsweise `0` bleibt unterstützt.
+Die PR-Prüfung baut RPM, DEB und AppImage für 6.28899.2 und 18.35363.2 auf Fedora 44.
 
 Lokal bauen: Archiv in ein Verzeichnis ohne Leerzeichen entpacken,
 `sudo dnf install rpm-build wget curl binutils tar xz zstd findutils nodejs npm`,
