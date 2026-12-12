@@ -58,7 +58,15 @@ wird der alte Patch ausgelassen; ältere Versionen behalten ihre Anpassung.
 Die KDE-Korrektur der Schnelleingabe setzt am neuen gemeinsamen Submit-Dispatcher
 an und zeigt ein verborgenes Hauptfenster vor dem Fokussieren an.
 `CLAUDE_TRAY_USE_DARK_ICON=1` beziehungsweise `0` bleibt unterstützt.
-Die PR-Prüfung baut RPM, DEB und AppImage für 6.28899.2 und 18.35363.2 auf Fedora 44.
+Die PR-Prüfung baut RPM, DEB und AppImage für 6.28899.2, 18.35363.2 und 19.9903.1 auf Fedora 44.
+
+### Anpassung für Claude 19.9903.1
+
+Der Cowork-Downloader hat einen dritten Optionsparameter erhalten. Der
+bwrap-Patch erkennt diese neue Signatur zusätzlich zur alten Form und erhält
+den vollständigen Originalcode einschließlich des Standardwerts. Regressionstests
+prüfen die Linux-/bwrap-Bedingung, unveränderte andere Plattformen und wiederholtes
+Patchen. Unbekannte Parametersignaturen brechen den Build weiterhin ab.
 
 Lokal bauen: Archiv in ein Verzeichnis ohne Leerzeichen entpacken,
 `sudo dnf install rpm-build wget curl binutils tar xz zstd findutils nodejs npm`,
