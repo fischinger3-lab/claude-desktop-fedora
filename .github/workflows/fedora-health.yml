@@ -1,0 +1,104 @@
+name: Fedora Health Check
+on:
+  schedule:
+    # UTC day count below keeps a three-day interval across month boundaries.
+    - cron: '43 9 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fedora-health.yml']
+permissions:
+  contents: read
+  actions: write
+  issues: write
+concurrency: fedora-health
+jobs:
+  monitor:
+    if: github.repository == 'fischinger3-lab/claude-desktop-fedora' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - name: Check updates and recover a missing or failed publication
+        shell: python
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          import os, json, time, base64
+          from datetime import date, datetime, timezone
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError
+
+          now = datetime.now(timezone.utc)
+          if os.environ['GITHUB_EVENT_NAME'] == 'schedule' and (now.date() - date(2026, 12, 19)).days % 3:
+              print('Next check is not due yet.')
+              raise SystemExit(0)
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          base = 'https://api.github.com/repos/' + repo + '/'
+          workflow = 'actions/workflows/fedora-updates.yml/'
+          title = '[Fedora] Automatische Wiederherstellung fehlgeschlagen'
+
+          def api(path, data=None, method=None):
+              payload = json.dumps(data).encode() if data is not None else None
+              headers = {'Authorization': 'Bearer ' + os.environ['TOKEN'], 'Content-Type': 'application/json'}
+              with urlopen(Request(base + path, payload, headers, method=method), timeout=30) as response:
+                  return json.loads(response.read() or b'null')
+
+          def latest():
+              runs = api(workflow + 'runs?branch=main&per_page=1')['workflow_runs']
+              return runs[0] if runs else None
+
+          def problem(run):
+              if not run:
+                  return 'Kein Update-Lauf gefunden'
+              if run['conclusion'] != 'success':
+                  return 'Update-Lauf ohne Erfolg'
+              if time.time() - datetime.fromisoformat(run['created_at']).timestamp() > 18 * 3600:
+                  return 'Letzter Lauf liegt über 18 Stunden zurück'
+              try:
+                  release = api('releases/latest')
+                  marker = api('contents/repo-version.txt?ref=rpm-repository')
+                  if base64.b64decode(marker['content']).decode().strip() != release['tag_name']:
+                      return 'DNF-Version weicht vom Release ab'
+                  for path in ('repodata/repomd.xml', 'repodata/repomd.xml.asc'):
+                      if not api('contents/fedora/44/x86_64/' + path + '?ref=rpm-repository')['size']:
+                          return 'Leere DNF-Metadaten oder Signatur'
+              except HTTPError as exc:
+                  if exc.code != 404:
+                      raise
+                  return 'Release oder DNF-Datei fehlt'
+
+          previous = None
+          run = latest()
+          if run and run['status'] != 'completed':
+              print('Waiting for active update')
+          elif problem(run):
+              print('Starting one fresh update on main')
+              previous = run and run['id']
+              api(workflow + 'dispatches', {'ref': 'main'})
+              run = None
+
+          if not run or run['status'] != 'completed':
+              old_id = run['id'] if run else previous
+              for _ in range(150):
+                  time.sleep(20)
+                  candidate = latest()
+                  if candidate and candidate['status'] == 'completed' and (run or candidate['id'] != old_id):
+                      run = candidate
+                      break
+              else:
+                  raise SystemExit('Update did not finish in 50 minutes')
+
+          error = problem(run)
+          issues = api('issues?state=open&creator=github-actions%5Bbot%5D&per_page=100')
+          ticket = next((i for i in issues if i['title'] == title and 'pull_request' not in i), None)
+          print(run['html_url'], error or 'Fedora Updates and DNF metadata OK')
+          if error:
+              body = error + '. Bitte den Build prüfen. ' + run['html_url']
+              if not ticket:
+                  api('issues', {'title': title, 'body': body})
+              elif ticket['body'] != body:
+                  api('issues/' + str(ticket['number']), {'body': body}, 'PATCH')
+              raise SystemExit(error)
+          if ticket:
+              api('issues/' + str(ticket['number']), {'state': 'closed'}, 'PATCH')
