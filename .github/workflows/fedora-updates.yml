@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - name: Verify and unpack build sources
         run: |
-          echo '9c94890805970fcf8fa61ee6117fa1c6004a78e6d17271c467a53676f4db4f67  fedora-build-source-v4.zip' | sha256sum -c -
+          echo 'c882cc755ea13e7bf1348b0bcf8d234647ac2cbc80beddce478c96596d6d00df  fedora-build-source-v4.zip' | sha256sum -c -
           mkdir source
           unzip -q fedora-build-source-v4.zip -d source
       - name: Run source tests
