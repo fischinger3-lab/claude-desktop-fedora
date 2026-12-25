@@ -24,6 +24,8 @@ jobs:
             sha256: 8b615bee7356063648abccaf8e8213bfd0bea095f57fb25415d0ab207a333ae3
           - version: '19.39161.4'
             sha256: ddd61c133cdafbc7b025a6ef030efe71c2fc99fb78bab394f346dba8a4a686a5
+          - version: '20.3155.1'
+            sha256: b4182c37a38a98a48b48e0d578f4a5af97ec6994f9dc590a3487ee0ec4276a82
     runs-on: ubuntu-24.04
     container: fedora:44
     timeout-minutes: 45
