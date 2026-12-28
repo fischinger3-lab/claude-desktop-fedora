@@ -26,6 +26,8 @@ jobs:
             sha256: ddd61c133cdafbc7b025a6ef030efe71c2fc99fb78bab394f346dba8a4a686a5
           - version: '20.3155.1'
             sha256: b4182c37a38a98a48b48e0d578f4a5af97ec6994f9dc590a3487ee0ec4276a82
+          - version: '20.3155.2'
+            sha256: e99991bef3885b50237c0abd65259d2c501f1d4f86638efc708320f0e9dbcdd0
     runs-on: ubuntu-24.04
     container: fedora:44
     timeout-minutes: 45
@@ -40,6 +42,7 @@ jobs:
           persist-credentials: false
       - name: Unpack sources and run regression tests
         run: |
+          echo '318b19b01ba667ff6ad53f9b244ed3c9194fabde808e72c3cbdf0d4107599400  fedora-build-source-v4.zip' | sha256sum -c -
           unzip -q fedora-build-source-v4.zip -d source
           cd source
           python3 fedora/test_update.py
@@ -56,7 +59,6 @@ jobs:
           echo "$DEB_SHA256  official.deb" | sha256sum -c -
           echo '%_binary_payload w9.zstdio' > "$HOME/.rpmmacros"
           bash build-fedora.sh --deb "$PWD/official.deb" --arch amd64
-          bash build.sh --build deb --deb "$PWD/official.deb" --arch amd64 --clean yes
       - name: Verify built packages
         working-directory: source
         env:
@@ -64,16 +66,13 @@ jobs:
         run: |
           pkg=claude-desktop-unofficial
           version="$VERSION"
-          deb="${pkg}_${version}_amd64.deb"
           (cd dist && sha256sum -c SHA256SUMS)
           rpm -K dist/*.rpm
           test "$(rpm -qp --qf '%{VERSION} %{ARCH}' dist/*.rpm)" = "$version x86_64"
           rpm -qplv dist/*.rpm | grep -E '^-rwsr-xr-x.* /usr/lib/claude-desktop-unofficial/chrome-sandbox$'
           mkdir rpm-check
           rpm2cpio dist/*.rpm | (cd rpm-check && cpio -idm --quiet)
-          test "$(dpkg-deb -f "$deb" Version)" = "$version"
-          test "$(dpkg-deb -f "$deb" Architecture)" = amd64
-          dpkg-deb -x "$deb" deb-check
+          bash fedora/check-deb.sh
           for root in rpm-check deb-check; do
             desktop-file-validate "$root/usr/share/applications/$pkg.desktop"
             grep -Fx "Icon=$pkg" "$root/usr/share/applications/$pkg.desktop"
