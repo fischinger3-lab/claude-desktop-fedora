@@ -21,13 +21,13 @@ jobs:
         shell: bash
     steps:
       - name: Install Fedora build tools
-        run: dnf install -y git gh python3 unzip cpio rpm-build wget curl binutils tar xz zstd findutils nodejs npm bats desktop-file-utils gnupg2 rpm-sign createrepo_c
+        run: dnf install -y git gh python3 unzip cpio rpm-build wget curl binutils tar xz zstd findutils nodejs npm bats desktop-file-utils gnupg2 rpm-sign createrepo_c dpkg
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
       - name: Verify and unpack build sources
         run: |
-          echo 'c882cc755ea13e7bf1348b0bcf8d234647ac2cbc80beddce478c96596d6d00df  fedora-build-source-v4.zip' | sha256sum -c -
+          echo '318b19b01ba667ff6ad53f9b244ed3c9194fabde808e72c3cbdf0d4107599400  fedora-build-source-v4.zip' | sha256sum -c -
           mkdir source
           unzip -q fedora-build-source-v4.zip -d source
       - name: Run source tests
@@ -75,6 +75,12 @@ jobs:
           sha256sum -- *.rpm *.AppImage claude-desktop.png install-appimage.py > SHA256SUMS
           chmod +x ./*.AppImage
           ./*.AppImage --appimage-extract-and-run --version | grep -Fx "claude-desktop-unofficial $VERSION"
+      - name: Cross-check the RPM against a fresh DEB
+        if: steps.official.outputs.build == 'true'
+        working-directory: source
+        env:
+          VERSION: ${{ steps.official.outputs.version }}
+        run: bash fedora/check-deb.sh
       - name: Build repository setup RPM
         if: steps.official.outputs.build == 'true'
         working-directory: source
